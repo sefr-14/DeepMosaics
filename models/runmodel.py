@@ -1,6 +1,4 @@
 import cv2
-import sys
-sys.path.append("..")
 import util.image_processing as impro
 from util import mosaic
 from util import data
@@ -18,7 +16,7 @@ def run_pix2pix(img,net,opt):
     if opt.netG == 'HD':
         img = impro.resize(img,512)
     else:
-        img = impro.resize(img,128)
+        img = impro.resize(img, 256 if opt.netG == 'unet_256' else 128)
     img = data.im2tensor(img,gpu_id=opt.gpu_id)
     img_fake = net(img)
     img_fake = data.tensor2im(img_fake)

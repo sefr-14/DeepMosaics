@@ -3,14 +3,15 @@ import os
 import random
 import string
 import shutil
+from tempfile import TemporaryDirectory
+
+from .local_paths import directory
 
 def Traversal(filedir):
     file_list=[]
     for root,dirs,files in os.walk(filedir): 
         for file in files:
             file_list.append(os.path.join(root,file)) 
-        for dir in dirs:
-            Traversal(dir)
     return file_list
 
 def randomstr(num):
@@ -80,27 +81,24 @@ def makedirs(path):
         print('makedir:',path)
 
 def clean_tempfiles(opt,tmp_init=True):
-    tmpdir = opt.temp_dir
-    if os.path.isdir(tmpdir): 
-        print('Clean temp...')  
-        shutil.rmtree(tmpdir)
+    previous = getattr(opt, '_scratch', None)
+    if previous is not None:
+        previous.cleanup()
+        opt._scratch = None
     if tmp_init:
-        os.makedirs(tmpdir)
-        os.makedirs(os.path.join(tmpdir, 'video2image'))
-        os.makedirs(os.path.join(tmpdir, 'addmosaic_image'))
-        os.makedirs(os.path.join(tmpdir, 'replace_mosaic'))
-        os.makedirs(os.path.join(tmpdir, 'mosaic_mask'))
-        os.makedirs(os.path.join(tmpdir, 'ROI_mask'))
-        os.makedirs(os.path.join(tmpdir, 'style_transfer'))
-        # make dataset
-        os.makedirs(os.path.join(tmpdir, 'mosaic_crop'))
-        os.makedirs(os.path.join(tmpdir, 'ROI_mask_check'))
- 
+        if not hasattr(opt, '_scratch_root'):
+            opt._scratch_root = directory(opt.temp_dir)
+        opt._scratch = TemporaryDirectory(prefix='deepmosaics-', dir=opt._scratch_root)
+        opt.temp_dir = opt._scratch.name
+        for child in ('video2image', 'addmosaic_image', 'replace_mosaic', 'mosaic_mask',
+                      'ROI_mask', 'style_transfer', 'mosaic_crop', 'ROI_mask_check'):
+            os.mkdir(os.path.join(opt.temp_dir, child))
+
+
 def file_init(opt):
-    if not os.path.isdir(opt.result_dir):
-        os.makedirs(opt.result_dir)
-        print('makedir:',opt.result_dir)
-    clean_tempfiles(opt,True)
+    directory(opt.result_dir)
+    clean_tempfiles(opt)
+
 
 def second2stamp(s):
     h = int(s/3600)

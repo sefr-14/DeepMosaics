@@ -1,7 +1,4 @@
 import os
-import sys
-sys.path.append("..")
-sys.path.append("../..")
 from cores import Options
 opt = Options()
 
@@ -56,7 +53,7 @@ def ImageQualityEvaluation(tensor1,tensor2,showiter,writer,tag):
     for i in range(len(tensor1)):
         img1,img2 = data.tensor2im(tensor1,rgb2bgr=False,batch_index=i), data.tensor2im(tensor2,rgb2bgr=False,batch_index=i)
         psnr += impro.psnr(img1,img2)
-        ssmi += structural_similarity(img1,img2,multichannel=True)
+        ssmi += structural_similarity(img1,img2,channel_axis=-1, data_range=255)
     writer.add_scalars('quality/psnr', {tag:psnr/batch_len}, showiter)
     writer.add_scalars('quality/ssmi', {tag:ssmi/batch_len}, showiter)
     return psnr/batch_len,ssmi/batch_len
@@ -77,13 +74,15 @@ opt = opt.getparse()
 opt.T = 2*opt.N+1
 if opt.showresult_num >opt.batchsize:
     opt.showresult_num = opt.batchsize
+if not opt.savename.isidentifier():
+    raise ValueError('Use a simple checkpoint directory name')
 dir_checkpoint = os.path.join('checkpoints',opt.savename)
 util.makedirs(dir_checkpoint)
 # start tensorboard
 localtime = time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime())
 tensorboard_savedir = os.path.join('checkpoints/tensorboard',localtime+'_'+opt.savename)
 TBGlobalWriter = SummaryWriter(tensorboard_savedir)
-print('Please run "tensorboard --logdir checkpoints/tensorboardX --host=your_server_ip" and input "'+localtime+'" to filter outputs')
+print('Please run "tensorboard --logdir checkpoints/tensorboardX --host=127.0.0.1" and input "'+localtime+'" to filter outputs')
 
 '''
 --------------------------Init Network--------------------------
@@ -169,9 +168,9 @@ for train_iter in range(Videodataloader_train.n_iter):
 
     # save network
     if train_iter%opt.save_freq == 0 and train_iter != 0:
-        model_util.save(netG, os.path.join('checkpoints',opt.savename,str(train_iter)+'_G.pth'), opt.gpu_id)
+        model_util.save(netG, os.path.join('checkpoints',opt.savename,str(train_iter)+'_G.safetensors'), opt.gpu_id)
         if not opt.no_gan:
-            model_util.save(netD, os.path.join('checkpoints',opt.savename,str(train_iter)+'_D.pth'), opt.gpu_id)
+            model_util.save(netD, os.path.join('checkpoints',opt.savename,str(train_iter)+'_D.safetensors'), opt.gpu_id)
 
     # Image quality evaluation 
     if train_iter%(opt.showresult_freq//10) == 0:

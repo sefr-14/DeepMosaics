@@ -139,6 +139,8 @@ origin_image/
 datasets/
 dataset/
 test*
+!/tests/
+!/tests/*.py
 video_tmp/
 result/
 nohup.out
@@ -173,6 +175,7 @@ nohup.out
 /train/clean/dataset
 #mediafile
 *iter
+*.safetensors
 *.pth
 *.pt
 *.jpeg

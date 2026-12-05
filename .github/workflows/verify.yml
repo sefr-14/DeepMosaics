@@ -1,0 +1,37 @@
+name: Python 3.12 CPU verification
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.13.9'
+          enable-cache: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: uv sync --locked --python 3.12 --extra training
+      - if: runner.os == 'Linux'
+        run: uv run --no-sync python -m pytest -q
+        env:
+          DEEPMOSAICS_REQUIRE_FFMPEG: '1'
+      - if: runner.os == 'Windows'
+        run: uv run --no-sync python -m pytest -q
+      - run: uv run --no-sync ruff check --select F821,F822,F823,E9 .
+      - run: uv run --no-sync pip-audit --strict --vulnerability-service osv

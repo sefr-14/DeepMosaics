@@ -28,10 +28,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uv sync --locked --python 3.12 --extra training
       - if: runner.os == 'Linux'
-        run: uv run --no-sync python -m pytest -q
+        run: uv run --no-sync python -m pytest -q -ra
         env:
           DEEPMOSAICS_REQUIRE_FFMPEG: '1'
       - if: runner.os == 'Windows'
-        run: uv run --no-sync python -m pytest -q
+        run: uv run --no-sync python -m pytest -q -ra
       - run: uv run --no-sync ruff check --select F821,F822,F823,E9 .
       - run: uv run --no-sync pip-audit --strict --vulnerability-service osv

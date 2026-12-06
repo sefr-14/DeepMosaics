@@ -7,11 +7,16 @@ from tempfile import TemporaryDirectory
 
 
 def local_path(value):
-    path = Path(value).absolute()
-    if path.drive.startswith("\\\\") or (os.name == "nt" and (path.is_reserved() or any(":" in part or part.endswith((" ", ".")) for part in path.parts[1:]))):
-        raise ValueError("Use a local path without alternate data streams")
+    path = Path(value)
     if ".." in path.parts:
         raise ValueError("Parent traversal is disallowed")
+    path = path.absolute()
+    if path.drive.startswith("\\\\"):
+        raise ValueError("Use a local drive path")
+    if os.name == "nt" and (
+        path.is_reserved() or any(":" in part or part.endswith((" ", ".")) for part in path.parts[1:])
+    ):
+        raise ValueError("Windows device names, trailing dots or spaces, and alternate streams are disallowed")
     for component in (*reversed(path.parents), path):
         try:
             info = component.lstat()

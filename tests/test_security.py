@@ -259,3 +259,30 @@ def test_clean_frame_failure_discards_clip(tmp_path, monkeypatch, capsys, archit
 def test_invalid_filter_is_failure():
     with pytest.raises(ValueError, match="positive and odd"):
         filt.medfilt([1, 2], 2)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows reparse point semantics")
+def test_windows_junction_rejection(tmp_path):
+    import _winapi
+
+    target = tmp_path / "target"
+    target.mkdir()
+    junction = tmp_path / "junction"
+    try:
+        _winapi.CreateJunction(str(target), str(junction))
+    except OSError as exc:
+        if exc.winerror in {5, 1314}:
+            pytest.skip("Windows account cannot create a junction")
+        raise
+    try:
+        with pytest.raises(ValueError, match="reparse"):
+            local_path(junction / "file")
+    finally:
+        junction.rmdir()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows device and stream paths")
+@pytest.mark.parametrize("relative", ["NUL/child.txt", "regular.txt:stream", "folder./child.txt"])
+def test_windows_ambiguous_path_rejection(tmp_path, relative):
+    with pytest.raises(ValueError, match="Windows device"):
+        local_path(tmp_path / relative)

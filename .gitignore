@@ -227,3 +227,5 @@ nohup.out
 *.exe
 *.out
 *.app
+/.deepmosaics-windows-venv/
+/windows-acceptance-reports/

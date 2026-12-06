@@ -35,10 +35,15 @@ def run(tool, args, *, capture=False):
     command = [program, "-hide_banner", "-v", "error"]
     if tool == "ffmpeg":
         command += ["-nostdin", "-n"]
+    env = None
+    if os.name == "nt":
+        system = Path(os.environ["SystemRoot"])
+        env = {**os.environ, "PATH": os.pathsep.join(map(str, (system / "System32", system)))}
     try:
         result = subprocess.run(
             [*command, *map(str, args)],
             cwd=Path(program).parent,
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

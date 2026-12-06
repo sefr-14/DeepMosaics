@@ -2,7 +2,7 @@
 
 import os
 import stat
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 
 
@@ -14,7 +14,8 @@ def local_path(value):
     if path.drive.startswith("\\\\"):
         raise ValueError("Use a local drive path")
     if os.name == "nt" and (
-        path.is_reserved() or any(":" in part or part.endswith((" ", ".")) for part in path.parts[1:])
+        any(PureWindowsPath(part).is_reserved() or ":" in part or part.endswith((" ", "."))
+            for part in path.parts[1:])
     ):
         raise ValueError("Windows device names, trailing dots or spaces, and alternate streams are disallowed")
     for component in (*reversed(path.parents), path):

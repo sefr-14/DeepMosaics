@@ -30,3 +30,7 @@ This branch is based on HypoX64's DeepMosaics. See the upstream attribution belo
 ## Acknowledgements
 
 This code borrows heavily from [[pytorch-CycleGAN-and-pix2pix]](https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix) [[Pytorch-UNet]](https://github.com/milesial/Pytorch-UNet) [[pix2pixHD]](https://github.com/NVIDIA/pix2pixHD) [[BiSeNet]](https://github.com/ooooverflow/BiSeNet) [[DFDNet]](https://github.com/csxmli2016/DFDNet) [[GFRNet_pytorch_new]](https://github.com/sonack/GFRNet_pytorch_new).
+
+## Windows quick start
+
+Run `pwsh -NoProfile -File scripts/install-windows.ps1 -Preflight` from the checkout after configuring reviewed FFmpeg and FFprobe paths. After reviewing tool hashes, run the installer with `-ApproveInstalledTools`. Run verification in Audit mode while connected, then Runtime mode inside the offline guest. [Commands and reports](docs/WINDOWS_ACCEPTANCE.md) · [Isolation](docs/WINDOWS_ISOLATION.md) · [Uninstall](docs/UNINSTALLATION.md)

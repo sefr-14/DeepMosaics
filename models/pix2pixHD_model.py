@@ -37,7 +37,7 @@ def define_G(input_nc, output_nc, ngf, netG, n_downsample_global=3, n_blocks_glo
     elif netG == 'encoder':
         netG = Encoder(input_nc, output_nc, ngf, n_downsample_global, norm_layer)
     else:
-        raise('generator not implemented!')
+        raise ValueError('Unsupported pix2pixHD generator')
     # print(netG)
     if len(gpu_ids) > 0:
         assert(torch.cuda.is_available())   
@@ -406,7 +406,16 @@ from torchvision import models
 class Vgg19(torch.nn.Module):
     def __init__(self, requires_grad=False):
         super(Vgg19, self).__init__()
-        vgg_pretrained_features = models.vgg19(pretrained=True).features
+        import os
+        from .checkpoint import load_weights
+
+        path = os.environ.get('DEEPMOSAICS_VGG19_PATH')
+        digest = os.environ.get('DEEPMOSAICS_VGG19_SHA256')
+        if not path or not digest:
+            raise ValueError('Training loss requires local verified VGG19 Safetensors weights')
+        vgg = models.vgg19(weights=None)
+        load_weights(vgg, path, digest)
+        vgg_pretrained_features = vgg.features
         self.slice1 = torch.nn.Sequential()
         self.slice2 = torch.nn.Sequential()
         self.slice3 = torch.nn.Sequential()

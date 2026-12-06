@@ -1,31 +1,25 @@
-import os
-from util import util,ffmpeg
+from pathlib import Path
 
-'''
----------------------Video Init---------------------
-'''
-def video_init(opt,path):
-    fps,endtime,height,width = ffmpeg.get_video_infos(path)
-    if opt.fps !=0:
-        fps = opt.fps
+from util import ffmpeg
 
-    # resume
-    if os.path.isfile(os.path.join(opt.temp_dir,'step.json')):
-        step = util.loadjson(os.path.join(opt.temp_dir,'step.json'))
-        if int(step['step'])>=1:
-            choose = input('There is an unfinished video. Continue it? [y/n] ')
-            if choose.lower() =='yes' or choose.lower() == 'y':
-                imagepaths = os.listdir(opt.temp_dir+'/video2image')
-                imagepaths.sort()
-                return fps,imagepaths,height,width
-    
-    print('Step:1/4 -- Convert video to images')
-    util.file_init(opt)
-    ffmpeg.video2voice(path,opt.temp_dir+'/voice_tmp.mp3',opt.start_time,opt.last_time)
-    ffmpeg.video2image(path,opt.temp_dir+'/video2image/output_%06d.'+opt.tempimage_type,fps,opt.start_time,opt.last_time)
-    imagepaths = os.listdir(opt.temp_dir+'/video2image')
-    imagepaths.sort()
-    step = {'step':2,'frame':0}
-    util.savejson(os.path.join(opt.temp_dir,'step.json'),step)
 
-    return fps,imagepaths,height,width
+def video_init(opt, path):
+    fps, duration, height, width = ffmpeg.get_video_infos(path)
+    fps = opt.fps or fps
+    start = ffmpeg.parse_time(opt.start_time)
+    seconds = min(ffmpeg.parse_time(opt.last_time) or duration, duration - start)
+    if not 0 < seconds <= 300 or seconds * fps > ffmpeg.MAX_FRAMES:
+        raise ValueError("Select a shorter clip within the frame and duration limits")
+    if seconds * fps * width * height > 384_000_000:
+        raise ValueError("Reduce the clip duration or frame rate to fit the decoded pixel budget")
+    if width % 2 or height % 2:
+        raise ValueError("Video dimensions must be even for local MP4 output")
+    duration_arg = f"{seconds:.3f}"
+    scratch = Path(opt.temp_dir)
+    ffmpeg.video2image(path, scratch / f"video2image/output_%06d.{opt.tempimage_type}",
+                       fps, opt.start_time, duration_arg)
+    imagepaths = sorted(p.name for p in (scratch / "video2image").iterdir())
+    if not 0 < len(imagepaths) <= ffmpeg.MAX_FRAMES:
+        raise ValueError("Decoded frame count is outside supported limits")
+    ffmpeg.video2voice(path, scratch / "voice_tmp.mp3", opt.start_time, duration_arg)
+    return fps, imagepaths, height, width

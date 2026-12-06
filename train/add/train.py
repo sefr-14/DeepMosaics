@@ -1,7 +1,4 @@
 import os
-import sys
-sys.path.append("..")
-sys.path.append("../..")
 from cores import Options
 opt = Options()
 
@@ -23,6 +20,7 @@ from torch import optim
 from util import mosaic,util,ffmpeg,filt,data
 from util import image_processing as impro
 from models import unet_model,BiSeNet_model
+from models.checkpoint import load_weights, save_weights
 
 
 '''
@@ -37,6 +35,7 @@ opt.parser.add_argument('--model',type=str,default='BiSeNet', help='BiSeNet or U
 opt.parser.add_argument('--maxepoch',type=int,default=100, help='')
 opt.parser.add_argument('--savefreq',type=int,default=5, help='')
 opt.parser.add_argument('--maxload',type=int,default=1000000, help='')
+opt.parser.add_argument('--resume_sha256', help='Trusted SHA-256 of last.safetensors')
 opt.parser.add_argument('--continue_train', action='store_true', help='')
 opt.parser.add_argument('--startepoch',type=int,default=0, help='')
 opt.parser.add_argument('--dataset',type=str,default='./datasets/face/', help='')
@@ -103,11 +102,11 @@ elif opt.model =='BiSeNet':
     net = BiSeNet_model.BiSeNet(num_classes=1, context_path='resnet18')
 
 if opt.continue_train:
-    if not os.path.isfile(os.path.join(dir_checkpoint,'last.pth')):
+    if not os.path.isfile(os.path.join(dir_checkpoint,'last.safetensors')):
         opt.continue_train = False
-        print('can not load last.pth, training on init weight.')
+        print('can not load last.safetensors, training on init weight.')
 if opt.continue_train:
-    net.load_state_dict(torch.load(os.path.join(dir_checkpoint,'last.pth')))
+    load_weights(net, os.path.join(dir_checkpoint, 'last.safetensors'), opt.resume_sha256)
     f = open(os.path.join(dir_checkpoint,'epoch_log.txt'),'r')
     opt.startepoch = int(f.read())
     f.close()
@@ -198,10 +197,10 @@ for epoch in range(opt.startepoch,opt.maxepoch):
     plt.savefig(os.path.join(dir_checkpoint,'loss.jpg'))
     plt.close()
     #save network
-    torch.save(net.cpu().state_dict(),os.path.join(dir_checkpoint,'last.pth'))
+    save_weights(net.cpu(),os.path.join(dir_checkpoint,'last.safetensors'))
     f = open(os.path.join(dir_checkpoint,'epoch_log.txt'),'w+')
     f.write(str(epoch+1))
     f.close()
     if (epoch+1)%opt.savefreq == 0:
-        torch.save(net.cpu().state_dict(),os.path.join(dir_checkpoint,'epoch'+str(epoch+1)+'.pth'))
+        save_weights(net.cpu(),os.path.join(dir_checkpoint,'epoch'+str(epoch+1)+'.safetensors'))
         print('network saved.')

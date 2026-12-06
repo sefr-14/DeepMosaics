@@ -11,10 +11,10 @@ from .init import video_init
 ---------------------Style Transfer---------------------
 '''
 def styletransfer_img(opt,netG):
-    print('Style Transfer_img:',opt.media_path)
+    print('Processing image')
     img = impro.imread(opt.media_path)
     img = runmodel.run_styletransfer(opt, netG, img)
-    suffix = os.path.basename(opt.model_path).replace('.pth','').replace('style_','')
+    suffix = os.path.basename(opt.model_path).removesuffix('.safetensors').replace('style_','')
     impro.imwrite(os.path.join(opt.result_dir,os.path.splitext(os.path.basename(opt.media_path))[0]+'_'+suffix+'.jpg'),img)
 
 def styletransfer_video(opt,netG):
@@ -29,7 +29,7 @@ def styletransfer_video(opt,netG):
     for i,imagepath in enumerate(imagepaths,1):
         img = impro.imread(os.path.join(opt.temp_dir+'/video2image',imagepath))
         img = runmodel.run_styletransfer(opt, netG, img)
-        cv2.imwrite(os.path.join(opt.temp_dir+'/style_transfer',imagepath),img)
+        impro.imwrite(os.path.join(opt.temp_dir+'/style_transfer',imagepath),img)
         os.remove(os.path.join(opt.temp_dir+'/video2image',imagepath))
         
         #preview result and print
@@ -42,7 +42,7 @@ def styletransfer_video(opt,netG):
     print()
     if not opt.no_preview:
         cv2.destroyAllWindows()
-    suffix = os.path.basename(opt.model_path).replace('.pth','').replace('style_','')
+    suffix = os.path.basename(opt.model_path).removesuffix('.safetensors').replace('style_','')
     print('Step:4/4 -- Convert images to video')
     ffmpeg.image2video( fps,
                 opt.temp_dir+'/style_transfer/output_%06d.'+opt.tempimage_type,

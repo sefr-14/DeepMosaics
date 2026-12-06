@@ -1,0 +1,59 @@
+name: Python 3.12 CPU verification
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.13.9'
+          enable-cache: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Provision verified Gyan FFmpeg and FFprobe
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-9.0.2-essentials_build.zip'
+          $root = Join-Path $env:RUNNER_TEMP 'Verified FFmpeg'
+          $url = 'https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.zip'
+          Invoke-WebRequest -Uri $url -OutFile $archive -TimeoutSec 120
+          function Assert-Sha256($path, $expected) {
+            $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            if ($actual -ne $expected) { throw "FFmpeg integrity check failed for $path" }
+            Write-Host "$actual  $path"
+          }
+          Assert-Sha256 $archive '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba'
+          Expand-Archive -LiteralPath $archive -DestinationPath $root
+          $bin = Join-Path $root 'ffmpeg-9.0.2-essentials_build/bin'
+          $ffmpeg = Join-Path $bin 'ffmpeg.exe'
+          $ffprobe = Join-Path $bin 'ffprobe.exe'
+          Assert-Sha256 $ffmpeg '3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec'
+          Assert-Sha256 $ffprobe 'f0d36ecbbdd3bcfac3efa078c96c7271c2e68b3810595552ac3b7f17e9a65c52'
+          & $ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { throw 'Verified FFmpeg did not start' }
+          & $ffprobe -version
+          if ($LASTEXITCODE -ne 0) { throw 'Verified FFprobe did not start' }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "DEEPMOSAICS_FFMPEG=$ffmpeg" -Encoding utf8
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "DEEPMOSAICS_FFPROBE=$ffprobe" -Encoding utf8
+      - run: uv sync --locked --python 3.12 --extra training
+      - run: uv run --no-sync python -m pytest -q -ra
+      - run: uv run --no-sync ruff check --select F821,F822,F823,E9 .
+      - run: uv run --no-sync pip-audit --strict --vulnerability-service osv

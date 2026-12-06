@@ -95,10 +95,10 @@ class resnet101(torch.nn.Module):
 
 def build_contextpath(name,pretrained):
     model = {
-        'resnet18': resnet18(pretrained=pretrained),
-        'resnet101': resnet101(pretrained=pretrained)
+        'resnet18': resnet18,
+        'resnet101': resnet101
     }
-    return model[name]
+    return model[name](pretrained=pretrained)
 
 class ConvBlock(torch.nn.Module):
     def __init__(self, in_channels, out_channels, kernel_size=3, stride=2,padding=1):
@@ -180,7 +180,7 @@ class BiSeNet(torch.nn.Module):
         self.sigmoid = nn.Sigmoid()
         # build context path
         if train_flag:
-            self.context_path = build_contextpath(name=context_path,pretrained=True)
+            self.context_path = build_contextpath(name=context_path,pretrained=False)
         else:
             self.context_path = build_contextpath(name=context_path,pretrained=False)
 

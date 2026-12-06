@@ -1,99 +1,99 @@
 import os
 import sys
-import traceback
-try:
-    from cores import Options,add,clean,style
-    from util import util
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from cores.options import Options
+from util import util
+from util.local_paths import directory, local_path
+
+
+def raise_walk_error(error):
+    raise error
+
+
+def process(opt):
+    os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "16000000")
+    from cores import add, clean, style
     from models import loadmodel
-except Exception as e:
-    print(e)
-    input('Please press any key to exit.\n')
-    sys.exit(0)
 
-opt = Options().getparse(test_flag = True)
-if not os.path.isdir(opt.temp_dir):
-    util.file_init(opt)
-
-def main():
-    
-    if os.path.isdir(opt.media_path):
-        files = util.Traversal(opt.media_path)
+    media = local_path(opt.media_path)
+    if media.is_dir():
+        files = []
+        for root, children, names in os.walk(media, onerror=raise_walk_error, followlinks=False):
+            for child in children:
+                local_path(Path(root) / child)
+            for name in names:
+                if util.is_img(name) or util.is_video(name):
+                    files.append(Path(root) / name)
+                    if len(files) > 256:
+                        raise ValueError("Select at most 256 media files per run")
     else:
-        files = [opt.media_path]        
-    if opt.mode == 'add':
-        netS = loadmodel.bisenet(opt,'roi')
-        for file in files:
-            opt.media_path = file
-            if util.is_img(file):
-                add.addmosaic_img(opt,netS)
-            elif util.is_video(file):
-                add.addmosaic_video(opt,netS)
-                util.clean_tempfiles(opt, tmp_init = False)
-            else:
-                print('This type of file is not supported')
-            util.clean_tempfiles(opt, tmp_init = False)
+        files = [media]
+    if not files or any(not local_path(path).is_file() for path in files):
+        raise ValueError("Select an existing local image, video, or media directory")
+    if opt.mode == "clean" and opt.netG == "video" and not opt.traditional and any(util.is_img(p) for p in files):
+        raise ValueError("The video generator requires video input")
+    result = directory(opt.result_dir)
+    scratch_root = directory(opt.temp_dir)
+    opt.result_dir = str(result)
 
-    elif opt.mode == 'clean':
-        netM = loadmodel.bisenet(opt,'mosaic')
-        if opt.traditional:
-            netG = None
-        elif opt.netG == 'video':
-            netG = loadmodel.video(opt)
+    if opt.mode == "add":
+        segment = loadmodel.bisenet(opt, "roi")
+        image, video = add.addmosaic_img, add.addmosaic_video
+        args = (segment,)
+    elif opt.mode == "clean":
+        segment = loadmodel.bisenet(opt, "mosaic")
+        generator = None
+        if not opt.traditional:
+            generator = loadmodel.video(opt) if opt.netG == "video" else loadmodel.pix2pix(opt)
+        image = clean.cleanmosaic_img
+        video = (clean.cleanmosaic_video_fusion if opt.netG == "video" and not opt.traditional
+                 else clean.cleanmosaic_video_byframe)
+        args = (generator, segment)
+    else:
+        image, video = style.styletransfer_img, style.styletransfer_video
+        args = (loadmodel.style(opt),)
+
+    for path in files:
+        opt.media_path = str(path)
+        if util.is_img(path):
+            image(opt, *args)
+        elif util.is_video(path):
+            with TemporaryDirectory(prefix="deepmosaics-", dir=scratch_root) as name:
+                opt.temp_dir = name
+                for child in ("video2image", "addmosaic_image", "replace_mosaic",
+                              "mosaic_mask", "ROI_mask", "style_transfer"):
+                    (Path(name) / child).mkdir()
+                video(opt, *args)
         else:
-            netG = loadmodel.pix2pix(opt)
-        
-        for file in files:
-            opt.media_path = file
-            if util.is_img(file):
-                clean.cleanmosaic_img(opt,netG,netM)
-            elif util.is_video(file):
-                if opt.netG == 'video' and not opt.traditional:            
-                    clean.cleanmosaic_video_fusion(opt,netG,netM)
-                else:
-                    clean.cleanmosaic_video_byframe(opt,netG,netM)
-                util.clean_tempfiles(opt, tmp_init = False)
-            else:
-                print('This type of file is not supported')
+            raise ValueError("Unsupported media extension")
 
-    elif opt.mode == 'style':
-        netG = loadmodel.style(opt)
-        for file in files:
-            opt.media_path = file
-            if util.is_img(file):
-                style.styletransfer_img(opt,netG)
-            elif util.is_video(file):
-                style.styletransfer_video(opt,netG)
-                util.clean_tempfiles(opt, tmp_init = False)
-            else:
-                print('This type of file is not supported')
 
-    util.clean_tempfiles(opt, tmp_init = False)
+def _inference_mode():
+    from torch import inference_mode
 
-if __name__ == '__main__':
+    return inference_mode()
+
+
+def main(argv=None):
+    opt = Options().getparse(test_flag=True, argv=argv)
     if opt.debug:
-        main()
-        sys.exit(0)
-    try:
-        main()
-        print('Finished!')
-    except Exception as ex:
-        print('--------------------ERROR--------------------')
-        print('--------------Environment--------------')
-        print('DeepMosaics: 0.5.1')
-        print('Python:',sys.version)
-        import torch
-        print('Pytorch:',torch.__version__)
-        import cv2
-        print('OpenCV:',cv2.__version__)
-        import platform
-        print('Platform:',platform.platform())
+        with _inference_mode():
+            process(opt)
+    else:
+        try:
+            with _inference_mode():
+                process(opt)
+        except Exception as exc:
+            if isinstance(exc, FileExistsError):
+                message = "Choose an output directory without an existing result or concurrent writer."
+            else:
+                message = str(exc) if type(exc) is ValueError else type(exc).__name__
+            print(f"Processing failed. {message}", file=sys.stderr)
+            return 1
+    return 0
 
-        print('--------------BUG--------------')
-        ex_type, ex_val, ex_stack = sys.exc_info()
-        print('Error Type:',ex_type)
-        print(ex_val)
-        for stack in traceback.extract_tb(ex_stack):
-            print(stack)
-        input('Please press any key to exit.\n')
-        #util.clean_tempfiles(tmp_init = False)
-        sys.exit(0)
+
+if __name__ == "__main__":
+    sys.exit(main())

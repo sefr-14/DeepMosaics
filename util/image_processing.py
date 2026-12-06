@@ -1,61 +1,36 @@
 import cv2
 import numpy as np
 import random
-from threading import Thread
+from pathlib import Path
 
-import platform
+from .local_paths import input_file, publish_new
 
-system_type = 'Linux'
-if 'Windows' in platform.platform():
-    system_type = 'Windows'
 
-def imread(file_path,mod = 'normal',loadsize = 0, rgb=False):
-    '''
-    mod:  'normal' | 'gray' | 'all'
-    loadsize: 0->original
-    '''
-    if system_type == 'Linux':
-        if mod == 'normal':
-            img = cv2.imread(file_path,1)
-        elif mod == 'gray':
-            img = cv2.imread(file_path,0)
-        elif mod == 'all':
-            img = cv2.imread(file_path,-1)
-    
-    #In windows, for chinese path, use cv2.imdecode insteaded.
-    #It will loss EXIF, I can't fix it
-    else: 
-        if mod == 'normal':
-            img = cv2.imdecode(np.fromfile(file_path,dtype=np.uint8),1)
-        elif mod == 'gray':
-            img = cv2.imdecode(np.fromfile(file_path,dtype=np.uint8),0)
-        elif mod == 'all':
-            img = cv2.imdecode(np.fromfile(file_path,dtype=np.uint8),-1)
-            
-    if loadsize != 0:
+def imread(file_path, mod='normal', loadsize=0, rgb=False):
+    path = input_file(file_path, 64 * 1024**2)
+    with path.open('rb') as stream:
+        encoded = stream.read(64 * 1024**2 + 1)
+    if len(encoded) > 64 * 1024**2:
+        raise ValueError('Image exceeds the compressed size limit')
+    flag = {'normal': cv2.IMREAD_COLOR, 'gray': cv2.IMREAD_GRAYSCALE,
+            'all': cv2.IMREAD_UNCHANGED}[mod]
+    img = cv2.imdecode(np.frombuffer(encoded, dtype=np.uint8), flag)
+    if img is None or img.shape[0] * img.shape[1] > 16_000_000:
+        raise ValueError('Image decoding failed or dimensions exceed the limit')
+    if loadsize:
         img = resize(img, loadsize, interpolation=cv2.INTER_CUBIC)
-
-    if rgb and img.ndim==3:
-        img = img[:,:,::-1]
-
+    if rgb and img.ndim == 3:
+        img = img[:, :, ::-1]
     return img
 
-def imwrite(file_path,img,use_thread=False):
-    '''
-    in other to save chinese path images in windows,
-    this fun just for save final output images
-    '''
-    def subfun(file_path,img):
-        if system_type == 'Linux':
-            cv2.imwrite(file_path, img)
-        else:
-            cv2.imencode('.jpg', img)[1].tofile(file_path)
-    if use_thread:
-        t = Thread(target=subfun,args=(file_path, img,))
-        t.daemon()
-        t.start
-    else:
-        subfun(file_path,img)
+
+def imwrite(file_path, img):
+    suffix = Path(file_path).suffix.lower()
+    ok, encoded = cv2.imencode(suffix, img)
+    if not ok:
+        raise ValueError('OpenCV could not encode the output image')
+    publish_new(file_path, lambda output: output.write_bytes(encoded.tobytes()))
+
 
 def resize(img,size,interpolation=cv2.INTER_LINEAR):
     '''
@@ -186,11 +161,7 @@ def mask_area(mask):
     mask = cv2.threshold(mask,127,255,0)[1]
     # contours= cv2.findContours(mask,cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)[1] #for opencv 3.4
     contours= cv2.findContours(mask,cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)[0]#updata to opencv 4.0
-    try:
-        area = cv2.contourArea(contours[0])
-    except:
-        area = 0
-    return area
+    return cv2.contourArea(contours[0]) if contours else 0
 
 def replace_mosaic(img_origin,img_fake,mask,x,y,size,no_feather):
     img_fake = cv2.resize(img_fake,(size*2,size*2),interpolation=cv2.INTER_CUBIC)

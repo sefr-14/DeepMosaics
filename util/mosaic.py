@@ -99,14 +99,13 @@ def get_autosize(img,mask,area_type = 'normal'):
     size = np.min([h,w])
     mask = resize(mask,size)
     alpha = size/512
-    try:
-        if area_type == 'normal':
-            area = mask_area(mask)
-        elif area_type == 'bounding':
-            w,h = cv2.boundingRect(mask)[2:]
-            area = w*h
-    except:
-        area = 0
+    if area_type == 'normal':
+        area = mask_area(mask)
+    elif area_type == 'bounding':
+        w, h = cv2.boundingRect(mask)[2:]
+        area = w * h
+    else:
+        raise ValueError('Unsupported mask area type')
     area = area/(alpha*alpha)
     if area>50000:
         size = alpha*((area-50000)/50000+12)

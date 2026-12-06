@@ -27,3 +27,16 @@ Synthetic tests exercised argument-list invocation, literal metacharacters, malf
 The read-only CI workflow defines Python 3.12 Linux and Windows jobs. Linux CI requires FFmpeg. Windows will use FFmpeg if present, and the manual acceptance checklist explicitly requires it. CI status is independent of this local test report.
 
 The initial GitHub Actions run passed the Ubuntu job and found one Windows failure. Windows rejected the traversal input as a trailing-dot path before reaching the traversal diagnostic. The path validator now checks the original path's parent components before platform-specific checks or absolute conversion. The fixture and its expected error were kept. [Initial CI run](https://github.com/sefr-14/DeepMosaics/actions/runs/47585683512)
+
+## Independent review follow-up
+
+| Coverage level | Evidence |
+|---|---|
+| Architecture forwards | Five random-weight generator cases verify shape and finite tensors. |
+| Add-mode functional integration | Three cases check actual CLI output from a synthetic PNG, silent MP4 and MP4 with synthetic audio. FFprobe verifies stream types. Tests use local paths with spaces, Unicode and legal shell metacharacters, verify no overwrite and original byte preservation, and check scratch cleanup. |
+| Failure-path integration | Stubbed clean-video detector and generator failures exercise both processing paths through the CLI. The first frame is staged, the second frame raises, the CLI reports status 1 to its caller, and the encoder is never entered. A separate staged publication test covers a writer failure and concurrent output creation. |
+| Unverified | End-to-end restoration, restoration quality, style output quality, trained-model operation, physical Windows standard-user acceptance, GPU hardware, and sustained native decoder workloads. |
+
+The required media tests now fail when FFmpeg or FFprobe is missing. Windows CI downloads the Gyan 9.0.2 Essentials archive from the FFmpeg project's linked distributor, checks its pinned SHA-256 before extraction and verifies both executables before running them. The downloaded archive was independently checked against the publisher, release API and WinGet metadata. Only Windows CI executes those Windows binaries. [Windows provenance](WINDOWS_INSTALLATION.md#hosted-windows-test-provenance)
+
+Follow-up local commands were `python -m pytest -q -ra` (25 tests), `ruff check --select F821,F822,F823,E9 .` (exit 0), `ruff check . --output-format json` (exit 1, 227 findings) and the Bandit command above (exit 1, 50 low alerts). The current hosted Linux and Windows job results are linked in the PR description.

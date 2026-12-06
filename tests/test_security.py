@@ -3,6 +3,7 @@ import os
 import shutil
 import socket
 import subprocess
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -13,7 +14,7 @@ from safetensors.torch import save_file
 import deepmosaic
 from models.BiSeNet_model import BiSeNet
 from models.checkpoint import load_weights
-from util import ffmpeg
+from util import ffmpeg, filt
 from util.local_paths import local_path, publish_new
 
 
@@ -38,7 +39,24 @@ def test_paths_and_atomic_publication(tmp_path):
 
     with pytest.raises(RuntimeError):
         publish_new(tmp_path / "new.jpg", fail)
+    with pytest.raises(ValueError, match="nonempty"):
+        publish_new(tmp_path / "empty.jpg", lambda path: path.touch())
     assert list(tmp_path.iterdir()) == [output]
+
+
+def test_publish_preserves_concurrent_destination(tmp_path):
+    output = tmp_path / "race.jpg"
+
+    def write(path):
+        path.write_bytes(b"staged")
+        # Another writer can create the destination after our initial check.
+        with output.open("xb") as stream:
+            stream.write(b"other writer")
+
+    with pytest.raises(FileExistsError):
+        publish_new(output, write)
+    assert list(tmp_path.iterdir()) == [output]
+    assert output.read_bytes() == b"other writer"
 
 
 def test_link_rejection(tmp_path):
@@ -117,40 +135,49 @@ def approved_weights(tmp_path_factory):
     return ["--model_path", str(path), "--model_sha256", hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-@pytest.mark.parametrize("video", [False, True])
-def test_cpu_cli(tmp_path, approved_weights, video, monkeypatch):
+@pytest.mark.parametrize("kind", ["image", "silent_video", "audio_video"])
+def test_add_mode_integration(tmp_path, approved_weights, kind, monkeypatch, capsys):
+    video = kind != "image"
     def deny_network(*args, **kwargs):
         raise AssertionError("Python attempted a network connection")
 
     monkeypatch.setattr(socket.socket, "connect", deny_network)
     monkeypatch.setattr(socket, "create_connection", deny_network)
     monkeypatch.setattr(socket, "getaddrinfo", deny_network)
-    results = tmp_path / "outputs"
-    scratch = tmp_path / "scratch"
-    source = tmp_path / ("space 中文 & ; source.mp4" if video else "space 中文 & ; source.png")
+    results = tmp_path / "outputs 输出 &"
+    scratch = tmp_path / "scratch 临时 ;"
+    input_dir = tmp_path / "local input 输入"
+    input_dir.mkdir()
+    source = input_dir / ("space 中文 & ; source.mp4" if video else "space 中文 & ; source.png")
     if video:
         for tool in ("ffmpeg", "ffprobe"):
             binary = os.environ.get(f"DEEPMOSAICS_{tool.upper()}") or shutil.which(tool)
             if not binary:
-                if os.environ.get("DEEPMOSAICS_REQUIRE_FFMPEG"):
-                    pytest.fail(f"{tool} required for integration test")
-                pytest.skip("Reviewed FFmpeg and FFprobe are required")
+                pytest.fail(f"Required integration tool missing: configure DEEPMOSAICS_{tool.upper()}")
             monkeypatch.setenv(f"DEEPMOSAICS_{tool.upper()}", os.path.realpath(binary))
-        ffmpeg.run("ffmpeg", ["-f", "lavfi", "-i", "color=size=64x64:rate=4:duration=1",
-                              "-pix_fmt", "yuv420p", source])
+        inputs = ["-f", "lavfi", "-i", "color=size=64x64:rate=4:duration=1"]
+        if kind == "audio_video":
+            inputs += ["-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "aac"]
+        ffmpeg.run("ffmpeg", [*inputs, "-pix_fmt", "yuv420p", source])
     else:
         source.write_bytes(cv2.imencode(".png", np.full((64, 64, 3), 80, np.uint8))[1].tobytes())
     original = source.read_bytes()
-    args = ["--debug", "--no_preview", "--mode", "add", "--media_path", str(source),
+    args = ["--no_preview", "--mode", "add", "--media_path", str(source),
             "--result_dir", str(results), "--temp_dir", str(scratch), *approved_weights]
     assert deepmosaic.main(args) == 0
     output, = results.iterdir()
     assert output.name == f"{source.stem}_add{'.mp4' if video else '.jpg'}"
-    assert output.stat().st_size > 0
+    encoded = output.read_bytes()
+    assert encoded
+    if video:
+        streams = {stream["codec_type"] for stream in ffmpeg.probe(output)["streams"]}
+        assert streams == ({"video", "audio"} if kind == "audio_video" else {"video"})
     assert source.read_bytes() == original
     assert not list(scratch.iterdir())
-    with pytest.raises(FileExistsError):
-        deepmosaic.main(args)
+    assert deepmosaic.main(args) == 1
+    assert "existing result" in capsys.readouterr().err
+    assert list(results.iterdir()) == [output]
+    assert output.read_bytes() == encoded
     assert not list(scratch.iterdir())
     assert source.read_bytes() == original
 
@@ -177,3 +204,58 @@ def test_generator_forward_cpu(architecture, size):
             output = net.eval()(sample)
     assert output.shape == sample.shape
     assert output.isfinite().all()
+
+
+@pytest.mark.parametrize("architecture, size", [("HD", 101), ("video", 51)])
+def test_clean_frame_failure_discards_clip(tmp_path, monkeypatch, capsys, architecture, size):
+    from cores import clean
+    from models import loadmodel
+
+    source = tmp_path / "private source.mp4"
+    source.write_bytes(b"synthetic original")
+    result = tmp_path / "results"
+    scratch = tmp_path / "scratch"
+    frame_names = ["output_000001.jpg", "output_000002.jpg"]
+
+    def prepare_frames(opt, _):
+        for name in frame_names:
+            (Path(opt.temp_dir) / "video2image" / name).touch()
+        return 4, frame_names, 224, 224
+
+    staged = []
+
+    def stage(path, image):
+        staged.append(Path(path))
+        Path(path).write_bytes(b"first frame")
+
+    def fail(*_):
+        raise RuntimeError("inference failure with private details")
+
+    def unexpected_encode(*_):
+        pytest.fail("A failed clip must never enter the final encoder")
+
+    monkeypatch.setattr(clean, "video_init", prepare_frames)
+    monkeypatch.setattr(clean, "get_mosaic_positions", lambda *a, **k: [[112, 112, 0], [112, 112, size]])
+    monkeypatch.setattr(clean.impro, "imread", lambda *a: np.zeros((224, 224, 3), dtype=np.uint8))
+    monkeypatch.setattr(clean.impro, "imwrite", stage)
+    monkeypatch.setattr(clean.runmodel, "run_pix2pix", fail)
+    monkeypatch.setattr(loadmodel, "bisenet", lambda *a: None)
+    monkeypatch.setattr(loadmodel, "pix2pix", lambda *_: None)
+    monkeypatch.setattr(loadmodel, "video", lambda *_: fail)
+    monkeypatch.setattr(clean.ffmpeg, "image2video", unexpected_encode)
+
+    args = ["--no_preview", "--mode", "clean", "--netG", architecture,
+            "--media_path", str(source), "--result_dir", str(result), "--temp_dir", str(scratch)]
+    assert deepmosaic.main(args) == 1
+    error = capsys.readouterr().err
+    assert "Processing failed. RuntimeError" in error
+    assert "private" not in error
+    assert [path.name for path in staged] == frame_names[:1]
+    assert not list(scratch.iterdir())
+    assert not list(result.iterdir())
+    assert source.read_bytes() == b"synthetic original"
+
+
+def test_invalid_filter_is_failure():
+    with pytest.raises(ValueError, match="positive and odd"):
+        filt.medfilt([1, 2], 2)

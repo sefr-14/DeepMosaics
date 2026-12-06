@@ -8,6 +8,10 @@ from util import util
 from util.local_paths import directory, local_path
 
 
+def raise_walk_error(error):
+    raise error
+
+
 def process(opt):
     os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "16000000")
     from cores import add, clean, style
@@ -16,7 +20,7 @@ def process(opt):
     media = local_path(opt.media_path)
     if media.is_dir():
         files = []
-        for root, children, names in os.walk(media, followlinks=False):
+        for root, children, names in os.walk(media, onerror=raise_walk_error, followlinks=False):
             for child in children:
                 local_path(Path(root) / child)
             for name in names:

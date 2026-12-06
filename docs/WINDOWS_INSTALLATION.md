@@ -15,7 +15,7 @@ Run the README example using operator-approved Safetensors in a local private pa
 
 - [ ] Confirm a standard account, a fresh local checkout and the x64 Python 3.12 project interpreter. Record the Python, Torch, Torchvision, OpenCV and FFmpeg versions.
 - [ ] Use reviewed FFmpeg and FFprobe from a path containing spaces. Set the two executable paths explicitly.
-- [ ] Install dev tooling with `uv sync --locked`, set `$env:DEEPMOSAICS_REQUIRE_FFMPEG = '1'`, then run `uv run --no-sync python -m pytest -q`.
+- [ ] Install dev tooling with `uv sync --locked`, then run `uv run --no-sync python -m pytest -q -ra`. The media tests fail if required tools are missing.
 - [ ] Disconnect network access after syncing. Repeat the suite and inspect for attempted egress.
 - [ ] Process synthetic Unicode filenames containing spaces and legal shell metacharacters, with and without audio. Check the output stream, original SHA-256 and scratch cleanup.
 - [ ] Repeat against an existing result. Verify a nonzero exit and identical existing output hash. Test traversal, a junction and an alternate stream path in a disposable workspace.
@@ -24,3 +24,8 @@ Run the README example using operator-approved Safetensors in a local private pa
 - [ ] Run optional OpenCV preview using a synthetic clip if preview is required. Validate the authorized pretrained model separately if one has since been approved.
 
 Linux execution cannot establish Windows filesystem semantics, FFmpeg packaging, preview behavior or AMD compatibility.
+
+
+## Hosted Windows test provenance
+
+The Windows runner uses Gyan's 9.0.2 Essentials x64 release. FFmpeg's site lists Gyan as a Windows build distributor. The publisher's checksum, GitHub release asset digest, Microsoft's WinGet package manifest and the downloaded archive agreed on SHA-256 `60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba`. CI also pins the hashes of `ffmpeg.exe` and `ffprobe.exe` calculated from that archive and sets their absolute paths. It fails on missing tools, download errors, hash mismatch, or failed version commands. This is a CI pin for synthetic media. Physical acceptance still requires a reviewed installation and current security review. [FFmpeg distributors](https://ffmpeg.org/download.html) · [Gyan archive checksum](https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.zip.sha256) · [Release metadata](https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2) · [WinGet manifest](https://github.com/microsoft/winget-pkgs/blob/master/manifests/g/Gyan/FFmpeg/Essentials/9.0.2/Gyan.FFmpeg.Essentials.installer.yaml)

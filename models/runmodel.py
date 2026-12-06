@@ -78,6 +78,6 @@ def get_mosaic_position(img_origin,net_mosaic_pos,opt):
     rat = min(h,w)/360.0
     x,y,size = int(rat*x),int(rat*y),int(rat*size)
     x,y = np.clip(x, 0, w),np.clip(y, 0, h)
-    size = np.clip(size, 0, min(w-x,h-y))
+    size = np.clip(size, 0, min(x, y, w-x, h-y))
     # print(x,y,size)
     return x,y,size,mask

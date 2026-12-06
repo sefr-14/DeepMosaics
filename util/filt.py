@@ -23,9 +23,8 @@ def less_zero(arr,num = 7):
     return arr,index
 
 def medfilt(data,window):
-    if window%2 == 0 or window < 0:
-        print('Error: the medfilt window must be even number')
-        exit(0)
+    if window <= 0 or window % 2 == 0:
+        raise ValueError('Median filter window must be positive and odd')
     pad = int((window-1)/2)
     pad_data = np.zeros(len(data)+window-1, dtype = type(data[0]))
     result = np.zeros(len(data),dtype = type(data[0]))

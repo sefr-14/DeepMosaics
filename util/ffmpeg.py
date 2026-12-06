@@ -31,12 +31,14 @@ def executable(tool):
 
 
 def run(tool, args, *, capture=False):
-    command = [executable(tool), "-hide_banner", "-v", "error"]
+    program = executable(tool)
+    command = [program, "-hide_banner", "-v", "error"]
     if tool == "ffmpeg":
         command += ["-nostdin", "-n"]
     try:
         result = subprocess.run(
             [*command, *map(str, args)],
+            cwd=Path(program).parent,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

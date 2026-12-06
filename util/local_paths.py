@@ -47,4 +47,7 @@ def publish_new(destination, writer):
     with TemporaryDirectory(prefix=".deepmosaics-", dir=path.parent) as scratch:
         staged = Path(scratch) / path.name
         writer(staged)
+        info = local_path(staged).lstat()
+        if not stat.S_ISREG(info.st_mode) or not info.st_size:
+            raise ValueError("Processing did not produce a nonempty regular output")
         os.link(staged, path)

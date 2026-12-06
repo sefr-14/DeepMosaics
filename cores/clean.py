@@ -73,9 +73,8 @@ def cleanmosaic_img_server(opt,img_origin,netG,netM):
 
 def cleanmosaic_video_byframe(opt,netG,netM):
     path = opt.media_path
-    fps,imagepaths,height,width = video_init(opt,path)
-    start_frame = int(imagepaths[0][7:13])
-    positions = get_mosaic_positions(opt,netM,imagepaths,savemask=True)[(start_frame-1):]
+    fps, imagepaths, _, _ = video_init(opt, path)
+    positions = get_mosaic_positions(opt, netM, imagepaths)
 
     t1 = time.time()
     if not opt.no_preview:
@@ -89,16 +88,13 @@ def cleanmosaic_video_byframe(opt,netG,netM):
         img_origin = impro.imread(os.path.join(opt.temp_dir+'/video2image',imagepath))
         img_result = img_origin.copy()
         if size > 100:
-            try:#Avoid unknown errors
-                img_mosaic = img_origin[y-size:y+size,x-size:x+size]
-                if opt.traditional:
-                    img_fake = runmodel.traditional_cleaner(img_mosaic,opt)
-                else:
-                    img_fake = runmodel.run_pix2pix(img_mosaic,netG,opt)
-                mask = impro.imread(os.path.join(opt.temp_dir+'/mosaic_mask',imagepath), 'gray')
-                img_result = impro.replace_mosaic(img_origin,img_fake,mask,x,y,size,opt.no_feather)
-            except Exception as e:
-                print('Warning:', type(e).__name__)
+            img_mosaic = img_origin[y-size:y+size,x-size:x+size]
+            if opt.traditional:
+                img_fake = runmodel.traditional_cleaner(img_mosaic,opt)
+            else:
+                img_fake = runmodel.run_pix2pix(img_mosaic,netG,opt)
+            mask = impro.imread(os.path.join(opt.temp_dir+'/mosaic_mask',imagepath), 'gray')
+            img_result = impro.replace_mosaic(img_origin,img_fake,mask,x,y,size,opt.no_feather)
         impro.imwrite(os.path.join(opt.temp_dir+'/replace_mosaic',imagepath), img_result,)
         os.remove(os.path.join(opt.temp_dir+'/video2image',imagepath))
         
@@ -128,9 +124,8 @@ def cleanmosaic_video_fusion(opt,netG,netM):
     previous_frame = None
     init_flag = True
     
-    fps,imagepaths,height,width = video_init(opt,path)
-    start_frame = int(imagepaths[0][7:13])
-    positions = get_mosaic_positions(opt,netM,imagepaths,savemask=True)[(start_frame-1):]
+    fps, imagepaths, _, _ = video_init(opt, path)
+    positions = get_mosaic_positions(opt, netM, imagepaths)
     t1 = time.time()
     if not opt.no_preview:
         cv2.namedWindow('clean', cv2.WINDOW_NORMAL)
@@ -152,25 +147,21 @@ def cleanmosaic_video_fusion(opt,netG,netM):
 
         img_result = img_origin.copy()
         if size>50:
-            try:#Avoid unknown errors
-                for pos in FRAME_POS:
-                    input_stream.append(impro.resize(img_pool[pos][y-size:y+size,x-size:x+size], INPUT_SIZE,interpolation=cv2.INTER_CUBIC)[:,:,::-1])
-                if init_flag:
-                    init_flag = False
-                    previous_frame = input_stream[N]
-                    previous_frame = data.im2tensor(previous_frame,bgr2rgb=True,gpu_id=opt.gpu_id)
-                
-                input_stream = np.array(input_stream).reshape(1,T,INPUT_SIZE,INPUT_SIZE,3).transpose((0,4,1,2,3))
-                input_stream = data.to_tensor(data.normalize(input_stream),gpu_id=opt.gpu_id)
-                with torch.no_grad():
-                    unmosaic_pred = netG(input_stream,previous_frame)
-                img_fake = data.tensor2im(unmosaic_pred,rgb2bgr = True)
-                previous_frame = unmosaic_pred
-                mask = impro.imread(os.path.join(opt.temp_dir, "mosaic_mask", imagepath), "gray")
-                img_result = impro.replace_mosaic(img_origin, img_fake, mask, x, y, size, opt.no_feather)
-            except Exception as e:
-                init_flag = True
-                print('Error:', type(e).__name__)
+            for pos in FRAME_POS:
+                input_stream.append(impro.resize(img_pool[pos][y-size:y+size,x-size:x+size], INPUT_SIZE,interpolation=cv2.INTER_CUBIC)[:,:,::-1])
+            if init_flag:
+                init_flag = False
+                previous_frame = input_stream[N]
+                previous_frame = data.im2tensor(previous_frame,bgr2rgb=True,gpu_id=opt.gpu_id)
+
+            input_stream = np.array(input_stream).reshape(1,T,INPUT_SIZE,INPUT_SIZE,3).transpose((0,4,1,2,3))
+            input_stream = data.to_tensor(data.normalize(input_stream),gpu_id=opt.gpu_id)
+            with torch.no_grad():
+                unmosaic_pred = netG(input_stream,previous_frame)
+            img_fake = data.tensor2im(unmosaic_pred,rgb2bgr = True)
+            previous_frame = unmosaic_pred
+            mask = impro.imread(os.path.join(opt.temp_dir, "mosaic_mask", imagepath), "gray")
+            img_result = impro.replace_mosaic(img_origin, img_fake, mask, x, y, size, opt.no_feather)
         else:
             init_flag = True
         

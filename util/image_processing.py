@@ -161,11 +161,7 @@ def mask_area(mask):
     mask = cv2.threshold(mask,127,255,0)[1]
     # contours= cv2.findContours(mask,cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)[1] #for opencv 3.4
     contours= cv2.findContours(mask,cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)[0]#updata to opencv 4.0
-    try:
-        area = cv2.contourArea(contours[0])
-    except:
-        area = 0
-    return area
+    return cv2.contourArea(contours[0]) if contours else 0
 
 def replace_mosaic(img_origin,img_fake,mask,x,y,size,no_feather):
     img_fake = cv2.resize(img_fake,(size*2,size*2),interpolation=cv2.INTER_CUBIC)

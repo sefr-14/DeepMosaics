@@ -9,3 +9,5 @@
 - App logs are local. Debug mode and native tools can print environment or file information. OpenCV and FFmpeg are native decoders and require ongoing patch review.
 
 SEC.1 and WIN.1 add hosted Windows automation. Physical Windows 11 standard-user deployment, offline cache transfer, guest isolation settings and preview need owner acceptance. Reports mark physical and OS egress acceptance as unverified. The Windows scripts identify existing tools. The owner must separately approve any prerequisite installation. No approved trained model was introduced.
+
+Original pretrained evaluation remains blocked after the MODEL.1 catalogue and provenance assessment. Synthetic loader round trips establish architecture compatibility and bounded benchmark observations. They leave original checkpoint schemas, trained reconstruction quality, and distribution rights unverified. [Compatibility and measurements](MODEL_COMPATIBILITY.md) · [Provenance](MODEL_PROVENANCE.md)

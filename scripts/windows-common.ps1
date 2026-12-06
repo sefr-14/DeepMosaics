@@ -11,7 +11,7 @@ $FfprobePin = 'f0d36ecbbdd3bcfac3efa078c96c7271c2e68b3810595552ac3b7f17e9a65c52'
 function Assert-Windows {
     $build = [Environment]::OSVersion.Version.Build
     if (-not $IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64' -or $build -lt 22000) {
-        throw 'Requires PowerShell 7 on Windows x64, Windows 11 or hosted Windows Server 2025.'
+        throw 'Requires PowerShell 7.4 or later on Windows x64, Windows 11 or hosted Windows Server 2025.'
     }
     Assert-LocalPath $ProjectRoot
 }

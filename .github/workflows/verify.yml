@@ -68,7 +68,7 @@ jobs:
             $null = [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$errors)
             if ($errors) { throw ($errors | Out-String) }
           }
-          $python = (Get-Command python.exe -CommandType Application).Source
+          $python = Join-Path $env:pythonLocation 'python.exe'
           pwsh -NoProfile -File scripts/install-windows.ps1 -Preflight -Python $python
           if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath .deepmosaics-windows-venv)) { throw 'Preflight failed or changed the checkout' }
           pwsh -NoProfile -File scripts/uninstall-windows.ps1
@@ -77,11 +77,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $python = (Get-Command python.exe -CommandType Application).Source
-          foreach ($attempt in 1,2) {
-            pwsh -NoProfile -File scripts/install-windows.ps1 -ApproveInstalledTools -Python $python
-            if ($LASTEXITCODE -ne 0) { throw "Installation failed on attempt $attempt" }
-          }
+          $python = Join-Path $env:pythonLocation 'python.exe'
+          pwsh -NoProfile -File scripts/install-windows.ps1 -ApproveInstalledTools -Python $python
+          if ($LASTEXITCODE -ne 0) { throw 'Locked installation failed' }
+          pwsh -NoProfile -File scripts/install-windows.ps1 -ApproveInstalledTools -Offline -Python $python
+          if ($LASTEXITCODE -ne 0) { throw 'Offline locked resync failed' }
       - name: Run separate Windows audit and runtime checks
         if: runner.os == 'Windows'
         shell: pwsh

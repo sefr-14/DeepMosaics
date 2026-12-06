@@ -1,6 +1,6 @@
 # Windows acceptance
 
-Use PowerShell 7.2+ from the project checkout on Windows 11 x64. Review prerequisite binaries before executing them. The scripts detect Python 3.12 and uv 0.13.9 or accept absolute executable paths. Gyan FFmpeg 9.0.2 Essentials is pinned by default. For another reviewed build, supply its independently approved `-FfmpegSha256` and `-FfprobeSha256` to installation and runtime verification. Preflight hashes files and reports version metadata where available without running the candidate executables.
+Use PowerShell 7.4+ from the project checkout on Windows 11 x64. Review prerequisite binaries before executing them. The scripts detect Python 3.12 and uv 0.13.9 or accept absolute executable paths. Gyan FFmpeg 9.0.2 Essentials is pinned by default. For another reviewed build, supply its independently approved `-FfmpegSha256` and `-FfprobeSha256` to installation and runtime verification. Preflight hashes files and reports version metadata where available without running the candidate executables.
 
 ```powershell
 $env:DEEPMOSAICS_FFMPEG = 'C:\Reviewed Tools\FFmpeg\bin\ffmpeg.exe'

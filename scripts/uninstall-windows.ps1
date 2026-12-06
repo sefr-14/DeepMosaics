@@ -1,4 +1,4 @@
-#Requires -Version 7.2
+#Requires -Version 7.4
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
 param([switch]$RemoveProjectEnvironment)
 . (Join-Path $PSScriptRoot 'windows-common.ps1')

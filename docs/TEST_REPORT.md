@@ -40,3 +40,11 @@ The initial GitHub Actions run passed the Ubuntu job and found one Windows failu
 The required media tests now fail when FFmpeg or FFprobe is missing. Windows CI downloads the Gyan 9.0.2 Essentials archive from the FFmpeg project's linked distributor, checks its pinned SHA-256 before extraction and verifies both executables before running them. The downloaded archive was independently checked against the publisher, release API and WinGet metadata. Only Windows CI executes those Windows binaries. [Windows provenance](WINDOWS_INSTALLATION.md#hosted-windows-test-provenance)
 
 Follow-up local commands were `python -m pytest -q -ra` (25 tests), `ruff check --select F821,F822,F823,E9 .` (exit 0), `ruff check . --output-format json` (exit 1, 227 findings) and the Bandit command above (exit 1, 50 low alerts). The current hosted Linux and Windows job results are linked in the PR description.
+
+## SEC.1 and WIN.1
+
+PR #1 merged as `e5885ac3e3013638682de9ae003b59012e266000`. Baseline `python -m pytest -q -ra` on Linux exited 0 with 25 passed in 12.11 s. The follow-up adds Windows-specific junction and path cases. Linux skips those platform-specific cases. Hosted Windows runs syntax parsing, read-only preflight, repeated locked installation, separate audit and runtime acceptance, uninstall refusal and preview, and confirmed removal on disposable fixtures. The PR description records actual final CI results for the tested commit.
+
+The Windows Runtime report contains the automated evidence and an explicit unverified result for OS egress isolation and physical acceptance. Hosted tests do not attest the owner's guest configuration, Windows 11 hardware, preview, or standard-user deployment. [Physical acceptance](WINDOWS_ACCEPTANCE.md)
+
+The first hosted Windows run rejected the Microsoft Store Python alias during preflight because it is a reparse point. CI now supplies the explicit interpreter path from the pinned setup-python step. Discovery and validation continue to reject aliases. [Initial CI](https://github.com/sefr-14/DeepMosaics/actions/runs/47587632388)

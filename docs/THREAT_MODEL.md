@@ -11,3 +11,5 @@ The evaluator protects original media, model identity, local user files, and out
 | Process to network | No HTTP service or weight download paths in the evaluator, file-only FFmpeg inputs | Setup, CI scans, advisory queries and optional external tool invocation can use network. OS-level egress isolation remains an environment control. |
 
 The supported boundary excludes public services, shared hostile workspaces, training on unknown datasets, historical installers and binary GUIs, GPU runtimes, and C++ deployment. Mosaic output should be visually checked before any downstream use. Detector accuracy, inferred details, images outside the intended region, and audio can all affect suitability.
+
+Windows subprocess PATH is restricted to the system directories. The executable directory and native loader behavior remain trusted. A script or runtime path check cannot exclude hostile check/use races under writable ancestors. Use restricted local ACLs, a guest without unrelated host mappings, a separate approved staging phase, and disabled networking during runtime. A project venv provides dependency separation. [Windows isolation](WINDOWS_ISOLATION.md)

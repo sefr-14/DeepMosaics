@@ -7,3 +7,5 @@
 - Existing output names cause a nonzero exit. Batches can finish some files before a conflict and same-stem files can collide. Use fresh output directories. Fixed shared scratch and crash resume were removed.
 - Legacy dataset helpers and the C++ prototype are outside the evaluator. Dataset scripts contain historical paths and some write directly into datasets. C++ uses placeholder local build paths. Historical GUI documentation refers to an external binary whose source is absent here.
 - App logs are local. Debug mode and native tools can print environment or file information. OpenCV and FFmpeg are native decoders and require ongoing patch review.
+
+SEC.1 and WIN.1 add hosted Windows automation. Physical Windows 11 standard-user deployment, offline cache transfer, guest isolation settings and preview need owner acceptance. Reports mark physical and OS egress acceptance as unverified. The Windows scripts identify existing tools. The owner must separately approve any prerequisite installation. No approved trained model was introduced.

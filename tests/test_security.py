@@ -78,6 +78,11 @@ def test_ffmpeg_literal_arguments(tmp_path, monkeypatch):
         assert args[-1] == str(path)
         assert kwargs.get("shell", False) is False
         assert kwargs["check"] and kwargs["timeout"] > 0
+        if os.name == "nt":
+            system_root = Path(os.environ["SystemRoot"])
+            assert kwargs["env"]["PATH"].split(os.pathsep) == [
+                str(system_root / "System32"), str(system_root),
+            ]
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(subprocess, "run", fake_run)
@@ -161,7 +166,7 @@ def test_add_mode_integration(tmp_path, approved_weights, kind, monkeypatch, cap
         ffmpeg.run("ffmpeg", [*inputs, "-pix_fmt", "yuv420p", source])
     else:
         source.write_bytes(cv2.imencode(".png", np.full((64, 64, 3), 80, np.uint8))[1].tobytes())
-    original = source.read_bytes()
+    original_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
     args = ["--no_preview", "--mode", "add", "--media_path", str(source),
             "--result_dir", str(results), "--temp_dir", str(scratch), *approved_weights]
     assert deepmosaic.main(args) == 0
@@ -172,14 +177,14 @@ def test_add_mode_integration(tmp_path, approved_weights, kind, monkeypatch, cap
     if video:
         streams = {stream["codec_type"] for stream in ffmpeg.probe(output)["streams"]}
         assert streams == ({"video", "audio"} if kind == "audio_video" else {"video"})
-    assert source.read_bytes() == original
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == original_sha256
     assert not list(scratch.iterdir())
     assert deepmosaic.main(args) == 1
     assert "existing result" in capsys.readouterr().err
     assert list(results.iterdir()) == [output]
     assert output.read_bytes() == encoded
     assert not list(scratch.iterdir())
-    assert source.read_bytes() == original
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == original_sha256
 
 
 @pytest.mark.parametrize("architecture, size", [
@@ -259,3 +264,30 @@ def test_clean_frame_failure_discards_clip(tmp_path, monkeypatch, capsys, archit
 def test_invalid_filter_is_failure():
     with pytest.raises(ValueError, match="positive and odd"):
         filt.medfilt([1, 2], 2)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows reparse point semantics")
+def test_windows_junction_rejection(tmp_path):
+    import _winapi
+
+    target = tmp_path / "target"
+    target.mkdir()
+    junction = tmp_path / "junction"
+    try:
+        _winapi.CreateJunction(str(target), str(junction))
+    except OSError as exc:
+        if exc.winerror in {5, 1314}:
+            pytest.skip("Windows account cannot create a junction")
+        raise
+    try:
+        with pytest.raises(ValueError, match="reparse"):
+            local_path(junction / "file")
+    finally:
+        junction.rmdir()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows device and stream paths")
+@pytest.mark.parametrize("relative", ["NUL/child.txt", "regular.txt:stream", "folder./child.txt"])
+def test_windows_ambiguous_path_rejection(tmp_path, relative):
+    with pytest.raises(ValueError, match="Windows device"):
+        local_path(tmp_path / relative)

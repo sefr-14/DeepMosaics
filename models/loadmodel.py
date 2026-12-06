@@ -48,11 +48,13 @@ def bisenet(opt,type='roi'):
     '''
     type: roi or mosaic
     '''
+    if type not in {'roi', 'mosaic'}:
+        raise ValueError('Unsupported BiSeNet checkpoint role')
     net = BiSeNet(num_classes=1, context_path='resnet18',train_flag=False)
     show_paramsnumber(net,'segment')
     if type == 'roi':
         load_weights(net, opt.model_path, opt.model_sha256)
-    elif type == 'mosaic':
+    else:
         load_weights(net, opt.mosaic_position_model_path, opt.mosaic_position_sha256)
     net = model_util.todevice(net,opt.gpu_id)
     net.eval()
